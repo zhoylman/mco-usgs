@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region  = "us-west-2"
+aws_profile = "mco" # AWS SSO profile in ~/.aws/config
+
+# A VPC in us-west-2 and subnets with outbound internet access.
+vpc_id     = "vpc-xxxxxxxxxxxxxxxxx"
+subnet_ids = ["subnet-xxxxxxxxxxxxxxxxx"]
+
+# Optional
+# s3_bucket_name           = "mco-usgs"
+# extra_security_group_ids = ["sg-xxxxxxxxxxxxxxxxx"]
