@@ -115,10 +115,17 @@ plot_streamflow <- function(x, station, ref_years, normals_label = "Empirical Hi
                  name = NULL) +
 
     ## CURRENT CONDITIONS
-    geom_line(data = obs, mapping = aes(x = date, y = discharge_cfs),
-              color = "white", linewidth = 1.8, lineend = "round") +
-    geom_line(data = obs, mapping = aes(x = date, y = discharge_cfs, linetype = "Observed"),
-              color = "black", linewidth = 1, lineend = "round") +
+    # A single day (early January) has no line to draw: it is a point.
+    {if (nrow(obs) == 1L) list(
+      geom_point(data = obs, mapping = aes(x = date, y = discharge_cfs), color = "white", size = 3.2),
+      geom_point(data = obs, mapping = aes(x = date, y = discharge_cfs), color = "black", size = 2),
+      geom_line(data = obs[0, ], mapping = aes(x = date, y = discharge_cfs, linetype = "Observed"))
+    ) else list(
+      geom_line(data = obs, mapping = aes(x = date, y = discharge_cfs),
+                color = "white", linewidth = 1.8, lineend = "round"),
+      geom_line(data = obs, mapping = aes(x = date, y = discharge_cfs, linetype = "Observed"),
+                color = "black", linewidth = 1, lineend = "round")
+    )} +
     normals::plot_current_legend(obs_lwd = 1) +
 
     theme_bw(base_family = "Helvetica") +

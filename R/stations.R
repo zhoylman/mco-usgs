@@ -1,7 +1,7 @@
 #' Fetch active USGS streamflow stations, filtered to CONUS
 #'
 #' @param states sf object of state boundaries for spatial filtering
-#' @return sf tibble with columns: STAID, STANAME, current_value, Longitude, Latitude
+#' @return sf tibble with columns: STAID, STANAME, current_value, current_time
 get_active_stations <- function(states) {
   url <- paste0(
     "https://dashboard.waterdata.usgs.gov/service/cwis/1.0/odata/",
@@ -26,9 +26,9 @@ get_active_stations <- function(states) {
     dplyr::slice(1) |>
     dplyr::ungroup() |>
     dplyr::mutate(STAID = paste0("USGS-", SiteNumber)) |>
-    dplyr::rename(STANAME = SiteName, current_value = Value) |>
-    dplyr::mutate(current_value = as.numeric(current_value)) |>
-    dplyr::select(STAID, STANAME, current_value, Longitude, Latitude) |>
+    dplyr::rename(STANAME = SiteName, current_value = Value, current_time = TimeLocal) |>
+    dplyr::mutate(current_value = as.numeric(current_value), current_time = as.character(current_time)) |>
+    dplyr::select(STAID, STANAME, current_value, current_time, Longitude, Latitude) |>
     sf::st_as_sf(coords = c("Longitude", "Latitude"), crs = 4326) |>
     sf::st_filter(states)
 }
@@ -45,4 +45,13 @@ get_conus_states <- function() {
     dplyr::filter(
       !NAME %in% c("Virgin Islands", "Hawaii", "Alaska", "Puerto Rico")
     )
+}
+
+#' The published station list (stations.parquet), from the active stations.
+#' @return site_id, name, latitude, longitude, current_cfs, current_time.
+stations_table <- function(stations) {
+  xy <- sf::st_coordinates(sf::st_transform(stations, 4326))
+  tibble::tibble(site_id = stations$STAID, name = stations$STANAME,
+                 latitude = unname(xy[, "Y"]), longitude = unname(xy[, "X"]),
+                 current_cfs = stations$current_value, current_time = stations$current_time)
 }

@@ -46,4 +46,11 @@ for (nm in names(cases)) {
   d <- dim(png::readPNG(file))
   stopifnot(file.exists(file), d[1] == 1000, d[2] == 1500)
 }
+# One day of data (the first days of January) is drawn as a point, without
+# geom_line's "only one observation" warning.
+one_day <- dplyr::mutate(normal, discharge_cfs = ifelse(dates == dates[1], 25, NA), flow_ptile = ifelse(dates == dates[1], 60, NA))
+strict <- function(expr) withCallingHandlers(expr,
+  message = function(m) stop("unexpected message: ", conditionMessage(m)),
+  warning = function(w) stop("unexpected warning: ", conditionMessage(w)))
+strict(normals::plot_save_png(plot_streamflow(one_day, st, ref_years = c(1996L, 2025L)), file.path(out, "one_day.png")))
 cat("PASS plot\n")

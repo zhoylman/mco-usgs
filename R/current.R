@@ -55,12 +55,17 @@ reference_date <- function(url = settings()$ref_date_url) {
 
 #' Percentile of each gauge's current discharge on `date`, for one role.
 #' @param stations sf with STAID, STANAME, current_value.
+#' @param year The normals year to rank against. On Jan 1 it is still last
+#'   year's (the new year's normals are built once it has a day of data), so
+#'   the date is ranked as the same calendar day of `year`.
 #' @return `stations` with `percentile` (NA without a normal or a value).
-current_percentiles <- function(stations, role, date = Sys.Date()) {
-  obs <- tibble::tibble(site_id = stations$STAID, date = as.Date(date),
-                        discharge_cfs = stations$current_value)
+current_percentiles <- function(stations, role, date = Sys.Date(),
+                                year = as.integer(format(as.Date(date), "%Y"))) {
+  day <- as.Date(paste0(year, format(as.Date(date), "-%m-%d")), format = "%Y-%m-%d")
+  if (is.na(day)) day <- as.Date(paste0(year, "-02-28"))   # Feb 29 in a year without one
+  obs <- tibble::tibble(site_id = stations$STAID, date = day, discharge_cfs = stations$current_value)
   obs <- obs[!duplicated(obs$site_id), ]
-  pc <- role_percentiles(obs, as.integer(format(as.Date(date), "%Y")), role)
+  pc <- role_percentiles(obs, as.integer(year), role)
   stations$percentile <- pc$flow_ptile[match(stations$STAID, pc$site_id)]
   stations
 }
