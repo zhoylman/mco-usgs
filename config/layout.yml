@@ -1,0 +1,31 @@
+# Bucket layout of s3://mco-usgs, layout_version 1. Every key the pipeline
+# reads or writes is a template here; code names an artifact
+# (layout_key("raw", year = 2026)) and never builds a path itself.
+#
+# Variables: {year} calendar year; {period} a reference period's key
+# (cy1996-2025, cy1991-2020, cypor-2025); {role} the period's role
+# (rolling-30, fixed-1991-2020, full); {flavor} how a day's distribution is
+# estimated (empirical); {subject} the gauge's site_id (USGS-06192500).
+# The shape follows mco-snotel's layout v1 (data2.climate.umt.edu/snotel/).
+
+layout_version: 1
+year_type: cy
+flavors: [empirical]
+
+artifacts:
+  subjects:         "stations.parquet"
+  raw:              "raw/streamflow_cy{year}.parquet"
+  normals_table:    "normals/{period}/normals_{period}.parquet"
+  reference:        "normals/{period}/reference_{period}.parquet"
+  provenance:       "normals/{period}/provenance_{period}.json"
+  percentiles:      "daily/percentiles/{period}/percentiles_{period}_cy{year}.parquet"
+  latest_copy:      "daily/latest/percentiles_{role}.parquet"
+  latest_manifest:  "daily/latest/manifest.json"
+  geojson:          "daily/latest/usgs_current_percentiles.geojson"
+  geojson_realtime: "daily/latest/usgs_current_realtime_percentiles.geojson"
+  plot:             "daily/plots/latest/{flavor}/{subject}_flow_{role}_{flavor}.png"
+  plot_index:       "daily/plots/latest/index.json"
+  plot_dir:         "daily/plots/latest/"
+  init_done:        "cache/init_done.txt"
+  init_part:        "cache/init/part_{n}.parquet"
+  init_dir:         "cache/init/"
