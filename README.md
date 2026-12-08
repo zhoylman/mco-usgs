@@ -151,8 +151,12 @@ run() { aws ecs run-task --profile mco --region us-west-2 --launch-type FARGATE 
   --task-definition "$(terraform output -raw task_definition_arn)" \
   --network-configuration "awsvpcConfiguration={subnets=[$(terraform output -json subnet_ids | tr -d '[]\" ')],assignPublicIp=ENABLED}" \
   --overrides "{\"containerOverrides\":[{\"name\":\"mco-usgs\",\"command\":[\"$1\"]}]}"; }
-run init      # hours: a few thousand API requests
-run update
+run init      # about 4-5 hours: a few thousand API requests, paced under 1,000 an hour
+run update    # refuses to start until init has reported `init complete`
 ```
+
+The nightly schedule is created **disabled** (`schedule_state`). Once `init` has finished
+and a manual `update` has run cleanly (note how long it took), set
+`schedule_state = "ENABLED"` in `terraform.tfvars` and apply again.
 
 Logs are in CloudWatch, `/ecs/mco-usgs`.

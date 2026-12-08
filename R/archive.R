@@ -47,6 +47,18 @@ archive_years <- function() {
   sort(as.integer(sub("^streamflow_cy([0-9]{4})\\.parquet$", "\\1", files)))
 }
 
+#' The newest date with a value among some years' files (NA when none).
+archive_latest_date <- function(years) {
+  x <- archive_read(years, columns = c("date", "discharge_cfs"))
+  d <- if (is.null(x)) as.Date(character()) else x$date[!is.na(x$discharge_cfs)]
+  if (length(d)) max(d) else as.Date(NA)
+}
+
+#' Has the one-time pull run to its end (every gauge pulled, parts folded
+#' into the year files)? The nightly run must not start before it has: it
+#' would freeze the year's normals on a partial archive.
+archive_init_complete <- function() !is.null(store_fetch(layout_key("init_complete")))
+
 #' Gauges whose whole record has been pulled (including those with none).
 archive_done <- function() {
   path <- store_fetch(layout_key("init_done"))
@@ -84,6 +96,9 @@ archive_init <- function(site_ids) {
   }
   flush()
   archive_consolidate()
+  key <- layout_key("init_complete")
+  writeLines(format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), store_path(key))
+  store_put(key)
   sum(site_ids %in% archive_done())
 }
 
@@ -106,18 +121,27 @@ archive_consolidate <- function() {
 
 #' The nightly refresh: the trailing REFRESH_DAYS of every gauge in bulk, and
 #' the whole record of any gauge new to the active list. A gauge-day the
-#' response does not carry keeps the row it had.
-#' @return list(years, n_rows, failed, new_sites).
+#' response does not carry keeps the row it had. Every gauge the archive
+#' knows is refreshed, active tonight or not, so one that drops off the
+#' active list for a while has no gap when it returns.
+#' @return list(years, n_rows, failed, new_sites, new_failed): `failed` are
+#'   windows that could not be fetched, `new_failed` new gauges whose record
+#'   could not be (they are tried again the next night).
 archive_refresh <- function(site_ids, date = Sys.Date()) {
   start <- date - settings()$refresh_days
   r <- wd_daily_conus(start, date - 1L)
-  new <- r$data[r$data$site_id %in% site_ids, ]
+  done <- archive_done()
+  new <- r$data[r$data$site_id %in% union(site_ids, done), ]
   years <- archive_write(new)
 
-  new_sites <- setdiff(site_ids, archive_done())
+  new_sites <- setdiff(site_ids, done); new_failed <- character()
   for (b in split(new_sites, (seq_along(new_sites) - 1L) %/% INIT_BATCH)) {
-    years <- union(years, archive_write(wd_site_history(b)))
+    h <- tryCatch(wd_site_history(b), error = function(e) {
+      message("  history of ", paste(b, collapse = ", "), " failed: ", conditionMessage(e)); NULL })
+    if (is.null(h)) { new_failed <- c(new_failed, b); next }
+    years <- union(years, archive_write(h))
     archive_done_add(b)
   }
-  list(years = sort(as.integer(years)), n_rows = nrow(new), failed = r$failed, new_sites = new_sites)
+  list(years = sort(as.integer(years)), n_rows = nrow(new), failed = r$failed,
+       new_sites = setdiff(new_sites, new_failed), new_failed = new_failed)
 }

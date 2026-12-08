@@ -14,19 +14,21 @@ stage_stations <- function() {
   stations
 }
 
-#' Daily percentiles of `year` for every role; returns the newest date with data.
-stage_percentiles <- function(year) {
-  newest <- as.Date(NA)
+#' Daily percentiles of `year` for every role.
+#' @param latest Also write the daily/latest/ copies (the year in hand). FALSE
+#'   rewrites a past year's dated tables only, after USGS revised its last days.
+stage_percentiles <- function(year, latest = TRUE) {
   for (role in names(settings()$clim_periods)) {
+    # A past year whose normals were never built here has nothing to redo.
+    if (!latest && is.null(frozen_years(role, year))) next
     pc <- year_percentiles(year, role)
     if (is.null(pc)) stop("The archive has no data for ", year)
     period <- period_key(settings()$clim_periods[[role]], year)
     write_pq(pc, layout_key("percentiles", period = period, year = year))
-    write_pq(pc, layout_key("latest_copy", role = role))
-    newest <- max(pc$date[!is.na(pc$discharge_cfs)])
-    message("  ", role, ": ", nrow(pc), " gauge-days, ", sum(!is.na(pc$flow_ptile)), " with a percentile")
+    if (latest) write_pq(pc, layout_key("latest_copy", role = role))
+    message("  ", year, " ", role, ": ", nrow(pc), " gauge-days, ", sum(!is.na(pc$flow_ptile)), " with a percentile")
   }
-  newest
+  invisible(year)
 }
 
 #' The two legacy GeoJSONs: one stamped with the HHP model's date, one with today.
@@ -119,7 +121,7 @@ stage_publish <- function(date, year, files, refresh_failed = character()) {
          normals = stats::setNames(lapply(roles, folder), roles),
          plots = stats::setNames(lapply(intersect(s$plot_roles, roles), function(r) sub("/$", "", layout_key("plot_dir"))),
                                  intersect(s$plot_roles, roles)),
-         refresh_failed = I(refresh_failed)),
+         refresh_failed = I(as.character(refresh_failed))),
     store_path(key), auto_unbox = TRUE, pretty = TRUE)
   store_put(key, content_type = "application/json", cache_control = "public, max-age=300")
 }

@@ -27,5 +27,6 @@ artifacts:
   plot_index:       "daily/plots/latest/index.json"
   plot_dir:         "daily/plots/latest/"
   init_done:        "cache/init_done.txt"
+  init_complete:    "cache/init_complete.txt"
   init_part:        "cache/init/part_{n}.parquet"
   init_dir:         "cache/init/"

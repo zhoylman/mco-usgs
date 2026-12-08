@@ -19,14 +19,31 @@ WD_URL   <- "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items"
 WD_LIMIT <- 50000L
 WD_CONUS <- c(-125, 24, -66, 50)   # west, south, east, north
 WD_WINDOW_DAYS <- 7L               # one refresh request's span
+WD_MIN_INTERVAL <- 3.7             # seconds between requests: under 1,000 an hour
 
-#' GET one page as a parsed list. Retries 429 and 5xx (2, 4, 8, 16, 32 s; a
-#' 429's Retry-After is honored), then stops with the status and the URL.
+# Wait until `min_interval` seconds have passed since the last request. The
+# one-time pull is a few thousand requests, more than an hour's allowance, so
+# every request is paced rather than run into the limit and retried.
+.wd <- new.env(parent = emptyenv())
+wd_pace <- function(min_interval = WD_MIN_INTERVAL) {
+  if (!is.null(.wd$last)) {
+    wait <- min_interval - as.numeric(difftime(Sys.time(), .wd$last, units = "secs"))
+    if (wait > 0) Sys.sleep(wait)
+  }
+  .wd$last <- Sys.time()
+  invisible()
+}
+
+#' GET one page as a parsed list, paced by wd_pace(). Retries 429, 5xx and
+#' failed connections up to 8 times (waits doubling from 2 s to 5 min; a
+#' 429's Retry-After is honored), then stops with the status.
 wd_get <- function(url) {
   key <- settings()$api_key
+  wd_pace()
   req <- httr2::request(url) |>
     httr2::req_timeout(300) |>
-    httr2::req_retry(max_tries = 6, backoff = function(i) 2^i,
+    httr2::req_retry(max_tries = 8, retry_on_failure = TRUE,
+                     backoff = function(i) min(2^i, 300),
                      is_transient = function(resp) httr2::resp_status(resp) %in% c(429L, 500L, 502L, 503L, 504L)) |>
     httr2::req_error(body = function(resp) paste("Water Data API, HTTP", httr2::resp_status(resp)))
   if (nzchar(key)) req <- httr2::req_headers(req, `X-Api-Key` = key, .redact = "X-Api-Key")

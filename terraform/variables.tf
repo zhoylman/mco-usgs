@@ -65,6 +65,17 @@ variable "schedule_time" {
   default     = "cron(0 2 * * ? *)" # 2 AM, the hour the old cron ran
 }
 
+variable "schedule_state" {
+  description = "ENABLED or DISABLED. Starts DISABLED: enable it only after `init` has finished and one manual `update` has been timed"
+  type        = string
+  default     = "DISABLED"
+
+  validation {
+    condition     = contains(["ENABLED", "DISABLED"], var.schedule_state)
+    error_message = "schedule_state must be ENABLED or DISABLED."
+  }
+}
+
 variable "schedule_timezone" {
   description = "Timezone of the schedule (follows DST)"
   type        = string

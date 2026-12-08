@@ -31,6 +31,12 @@ wd_site_history <- function(site_ids) all_rows[all_rows$site_id %in% site_ids, ]
 wd_daily_conus <- function(start, end) list(data = all_rows[all_rows$date >= start & all_rows$date <= end, ], failed = character())
 reference_date <- function(url = NULL) "2026-12-06"
 
+# The nightly run refuses to start before the one-time pull has finished
+# (it would freeze the year's normals on a partial archive).
+e <- try(run_pipeline("update", today = today), silent = TRUE)
+stopifnot(inherits(e, "try-error"), grepl("init", as.character(e)),
+          !dir.exists(file.path(wd, "normals")), !file.exists(file.path(wd, "daily/latest/manifest.json")))
+
 run_pipeline("init", today = today)
 stopifnot(file.exists(file.path(wd, "raw/streamflow_cy1990.parquet")),
           file.exists(file.path(wd, "normals/cy1996-2025/normals_cy1996-2025.parquet")),
@@ -87,9 +93,19 @@ man <- jsonlite::read_json(file.path(wd, "daily/latest/manifest.json"), simplify
 g <- sf::st_read(file.path(wd, "daily/latest/usgs_current_realtime_percentiles.geojson"), quiet = TRUE)
 stopifnot(man$year == 2026, man$date == "2026-12-31", !dir.exists(file.path(wd, "normals/cy1997-2026")),
           all(g$time == "2027-01-01"), !anyNA(g$value[g$STAID %in% ids[1:3]]))
-# On Jan 2 the new year has data: its normals are built first, then published.
-today <- as.Date("2027-01-02"); all_rows <- truth(today - 1)
+# On Jan 2, if USGS has no Jan 1 values yet, the run still publishes the old year.
+today <- as.Date("2027-01-02"); all_rows <- truth(today - 2)
 run_pipeline("update", today = today)
+man <- jsonlite::read_json(file.path(wd, "daily/latest/manifest.json"), simplifyVector = TRUE)
+stopifnot(man$year == 2026, man$date == "2026-12-31", !dir.exists(file.path(wd, "normals/cy1997-2026")))
+# Once the new year has data its normals are built first, then published; and
+# the old year's percentiles follow USGS's revisions of December.
+all_rows <- truth(today - 1)
+all_rows$discharge_cfs[all_rows$site_id == ids[1] & all_rows$date == as.Date("2026-12-30")] <- 12345
+run_pipeline("update", today = today)
+old <- arrow::read_parquet(file.path(wd, "daily/percentiles/cy1996-2025/percentiles_cy1996-2025_cy2026.parquet"))
+stopifnot(old$discharge_cfs[old$site_id == ids[1] & old$date == as.Date("2026-12-30")] == 12345,
+          old$flow_ptile[old$site_id == ids[1] & old$date == as.Date("2026-12-30")] == 100)
 man <- jsonlite::read_json(file.path(wd, "daily/latest/manifest.json"), simplifyVector = TRUE)
 nt <- file.path(wd, "normals/cy1997-2026/normals_cy1997-2026.parquet")
 stopifnot(man$year == 2027, man$date == "2027-01-01", man$normals[["rolling-30"]] == "normals/cy1997-2026",

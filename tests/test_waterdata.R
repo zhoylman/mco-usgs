@@ -31,6 +31,11 @@ wd_get <- function(url) if (grepl("2026-11-0", url)) stop("HTTP 503") else { p <
 r <- wd_daily_conus(as.Date("2026-11-01"), as.Date("2026-11-20"))
 stopifnot(length(r$failed) >= 1, all(grepl("^2026-11-0", r$failed)), nrow(r$data) >= length(p2$features))
 
+# Requests are paced to stay under the API's hourly limit.
+stopifnot(WD_MIN_INTERVAL >= 3600 / 1000)
+wd_pace(0); t0 <- Sys.time(); wd_pace(0.3); wd_pace(0.3)
+stopifnot(as.numeric(difftime(Sys.time(), t0, units = "secs")) >= 0.55)
+
 if (nzchar(Sys.getenv("LIVE"))) {
   source("R/waterdata.R")   # the real wd_get
   live <- wd_daily(Sys.Date() - 3, Sys.Date() - 1, site_ids = "USGS-06192500")

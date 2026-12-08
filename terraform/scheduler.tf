@@ -14,6 +14,7 @@ resource "aws_scheduler_schedule" "nightly" {
   name       = "${var.project_name}-nightly"
   group_name = "default"
 
+  state                        = var.schedule_state
   schedule_expression          = var.schedule_time
   schedule_expression_timezone = var.schedule_timezone
 

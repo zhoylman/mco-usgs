@@ -39,6 +39,7 @@ wd_site_history <- function(site_ids) {
 }
 stopifnot(inherits(try(archive_init(ids), silent = TRUE), "try-error"))
 stopifnot(length(fetched) == 200)
+stopifnot(!archive_init_complete())      # a stopped pull is not a finished one
 die_after <- Inf; first <- fetched; fetched <- character()
 n <- archive_init(ids)
 stopifnot(length(fetched) == 250, !any(fetched %in% first), n == 450)
@@ -47,6 +48,7 @@ stopifnot(length(unique(a$site_id)) == 449, nrow(a) == 898, !anyDuplicated(a[c("
 # A gauge with no record is still done: it is not refetched every night.
 stopifnot("USGS-0007" %in% archive_done())
 fetched <- character(); archive_init(ids); stopifnot(length(fetched) == 0)
+stopifnot(archive_init_complete())
 
 # --- archive_refresh: a window across New Year rewrites both year files
 # (2025-12-10 … 2026-01-23 for a run on 2026-01-24 with 45 days).
@@ -73,6 +75,31 @@ stopifnot(all(a$discharge_cfs[a$site_id == "USGS-1"] == 2), sum(a$site_id == "US
           all(a$discharge_cfs[a$site_id == "USGS-2"] == 7), sum(a$site_id == "USGS-2") == 2,
           sum(a$site_id == "USGS-3") == 2, !"USGS-9" %in% a$site_id,
           "USGS-3" %in% archive_done())
+# A known gauge that is off tonight's active list still has its window refreshed
+# (so it has no gap when it comes back).
+wd_daily_conus <- function(start, end) list(data = rows("USGS-2", "2026-01-22", 8), failed = character())
+archive_refresh(c("USGS-1", "USGS-3"), date = as.Date("2026-01-24"))
+a2 <- archive_read(2026L)
+stopifnot(a2$discharge_cfs[a2$site_id == "USGS-2" & a2$date == as.Date("2026-01-22")] == 8)
+
+# A new gauge whose history cannot be fetched does not stop the run: it is
+# reported, left out of the done list, and tried again the next night.
+wd_site_history <- function(site_ids) stop("HTTP 503")
+r3 <- archive_refresh(c("USGS-1", "USGS-4"), date = as.Date("2026-01-24"))
+stopifnot(identical(r3$new_failed, "USGS-4"), !"USGS-4" %in% archive_done())
+wd_site_history <- function(site_ids) rows(site_ids, "2026-01-23", 4)
+r4 <- archive_refresh(c("USGS-1", "USGS-4"), date = as.Date("2026-01-24"))
+stopifnot(length(r4$new_failed) == 0, "USGS-4" %in% archive_done())
+
+# archive_latest_date: the newest day with a value, NA when there is none.
+stopifnot(identical(archive_latest_date(2025:2026), as.Date("2026-01-23")),
+          is.na(archive_latest_date(1950L)))
+archive_write(rows("USGS-1", "2030-01-01", NA))
+stopifnot(is.na(archive_latest_date(2030L)))
+
+# init is complete only once archive_init has run to its end.
+stopifnot(!archive_init_complete())
+
 # A response with no rows at all leaves the archive as it was.
 before <- archive_read(2025:2026)
 wd_daily_conus <- function(start, end) list(data = rows(character(), character(), numeric()), failed = "all")
