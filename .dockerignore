@@ -1,6 +1,7 @@
 .git
+.superpowers
 docs
-tests
-*.md
+logs
+terraform
 *.rds
 *.geojson

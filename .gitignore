@@ -12,3 +12,11 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Plan workspace (scratch)
+.superpowers/
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate*
+terraform/terraform.tfvars
