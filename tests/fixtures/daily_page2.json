@@ -1,0 +1,63 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "monitoring_location_id": "USGS-06111800",
+    "time": "2026-12-07",
+    "value": "144",
+    "approval_status": "Provisional"
+   },
+   "id": "00e613b7-bcfd-414d-b67c-659411f1718a",
+   "geometry": null
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "monitoring_location_id": "USGS-13302005",
+    "time": "2026-12-01",
+    "value": "212",
+    "approval_status": "Provisional"
+   },
+   "id": "00e9c866-8201-4a9d-9aa0-4141deb45dfb",
+   "geometry": null
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "monitoring_location_id": "USGS-06071300",
+    "time": "2026-12-02",
+    "value": "58.3",
+    "approval_status": "Provisional"
+   },
+   "id": "00fbecb4-f64d-454b-b76a-7f7264c6cd73",
+   "geometry": null
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "monitoring_location_id": "USGS-12372000",
+    "time": "2026-12-06",
+    "value": "7960",
+    "approval_status": "Provisional"
+   },
+   "id": "0104bff4-3565-4bc3-977c-09bcacb76b1e",
+   "geometry": null
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "monitoring_location_id": "USGS-06154410",
+    "time": "2026-12-07",
+    "value": "1.68",
+    "approval_status": "Provisional"
+   },
+   "id": "0105f808-92d9-43cc-8010-8343a23954e9",
+   "geometry": null
+  }
+ ],
+ "numberReturned": 5,
+ "links": [],
+ "timeStamp": "2026-12-08T19:46:48.694500Z"
+}
