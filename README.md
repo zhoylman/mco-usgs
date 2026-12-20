@@ -134,6 +134,7 @@ docker run --rm --platform linux/amd64 -e STATION_LIMIT=25 -e API_USGS_PAT=... \
 
 ```bash
 aws sso login --profile mco
+export AWS_PROFILE=mco                                         # the state backend reads it
 cd terraform && cp terraform.tfvars.example terraform.tfvars   # set vpc_id, subnet_ids
 terraform init && terraform apply
 aws secretsmanager put-secret-value --profile mco --region us-west-2 \
@@ -160,3 +161,21 @@ and a manual `update` has run cleanly (note how long it took), set
 `schedule_state = "ENABLED"` in `terraform.tfvars` and apply again.
 
 Logs are in CloudWatch, `/ecs/mco-usgs`.
+
+### State
+
+Terraform state lives in the shared bucket, `s3://mco-terraform-state/mco-usgs/terraform.tfstate`,
+with S3 native locking, like the other MCO stacks. Every resource is tagged `Stack = "mco-usgs"`
+and `IndexCode` (default `MFR044`), the cost tags of the
+[mco-aws asset catalog](https://github.com/mt-climate-office/mco-aws/tree/main/catalog).
+
+A stack first applied before this backend has its state in a local `terraform/terraform.tfstate`.
+Move it once, from the machine that has that file:
+
+```bash
+cd terraform
+AWS_PROFILE=mco terraform init -migrate-state   # answer "yes" to copy the local state to S3
+AWS_PROFILE=mco terraform plan                  # expect only the two new tags, no replacements
+```
+
+Keep the local file until a plan from the bucket looks right, then delete it.
